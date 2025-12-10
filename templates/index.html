@@ -9,6 +9,7 @@
       rel="stylesheet"
     />
     <script src="https://cdn.socket.io/4.5.0/socket.io.min.js"></script>
+
     <style>
       #messages {
         height: 50vh;
@@ -21,10 +22,11 @@
       }
     </style>
   </head>
+
   <body class="bg-light">
     <nav class="navbar navbar-dark bg-dark mb-3">
       <div class="container-fluid">
-        <span class="navbar-brand mb-0 h1">Мини-чат с XOR‑шифрованием</span>
+        <span class="navbar-brand mb-0 h1">Мини-чат с XOR-шифрованием</span>
       </div>
     </nav>
 
@@ -75,36 +77,56 @@
       let currentRoom = "";
       let username = "";
 
+      const msgInput = document.getElementById("msg");
+      const messagesBox = document.getElementById("messages");
+
+      // ============ Отправка по Enter ================
+      msgInput.addEventListener("keypress", function (e) {
+        if (e.key === "Enter") sendMessage();
+      });
+
+      // ============ Вход в комнату ===================
       function joinRoom() {
         username = document.getElementById("username").value.trim();
         currentRoom = document.getElementById("room").value.trim();
-        if (username && currentRoom) {
-          socket.emit("join", { username, room: currentRoom });
-        }
+
+        if (!username || !currentRoom) return alert("Введите имя и комнату!");
+
+        socket.emit("join", { username, room: currentRoom });
       }
 
+      // ============ Выход из комнаты =================
       function leaveRoom() {
-        if (username && currentRoom) {
-          socket.emit("leave", { username, room: currentRoom });
-          currentRoom = "";
-        }
+        if (!username || !currentRoom) return;
+
+        socket.emit("leave", { username, room: currentRoom });
+
+        // показываем в чате уведомление
+        const li = document.createElement("li");
+        li.textContent = `Вы покинули комнату ${currentRoom}`;
+        li.className = "text-muted";
+        messagesBox.appendChild(li);
+
+        currentRoom = "";
       }
 
+      // ============ Отправка сообщения =================
       function sendMessage() {
-        const msg = document.getElementById("msg").value.trim();
-        if (currentRoom && username && msg) {
-          socket.emit("message", { username, room: currentRoom, msg });
-          document.getElementById("msg").value = "";
-        }
+        const msg = msgInput.value.trim();
+        if (!msg || !username || !currentRoom) return;
+
+        socket.emit("message", { username, room: currentRoom, msg });
+        msgInput.value = "";
       }
 
+      // ============ Приём сообщений ====================
       socket.on("message", function (msg) {
         const li = document.createElement("li");
         li.textContent = msg;
         li.className = "mb-1";
-        document.getElementById("messages").appendChild(li);
-        document.getElementById("messages").scrollTop =
-          document.getElementById("messages").scrollHeight;
+
+        messagesBox.appendChild(li);
+        messagesBox.scrollTop = messagesBox.scrollHeight;
       });
     </script>
   </body>
