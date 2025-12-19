@@ -1,132 +1,572 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-bs-theme="dark">
   <head>
     <meta charset="UTF-8" />
-    <title>Мини-чат</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>XOR Terminal</title>
+    <!-- user-scalable=no для ощущения приложения -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"
+    />
+
+    <!-- Bootstrap 5.3 -->
     <link
       href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css"
       rel="stylesheet"
     />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css"
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Highlight.js (Atom One Dark) -->
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css"
+    />
+
+    <!-- JS Libs -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.8/purify.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
     <script src="https://cdn.socket.io/4.5.0/socket.io.min.js"></script>
 
     <style>
+      :root {
+        --bg-body: #0f1012;
+        --bg-card: #161719;
+        --border-color: #2c2e33;
+        --msg-mine-bg: #2b3544;
+        --msg-mine-text: #e1e3e6;
+        --msg-other-bg: #1f2023;
+        --msg-other-text: #9fa6b2;
+        --accent-color: #4a5d78;
+        --text-muted: #6b7280;
+      }
+
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        padding: 0;
+        overflow: hidden; /* Запрет скролла всей страницы */
+        background-color: var(--bg-body);
+        font-family: "Inter", sans-serif;
+        color: #d1d5db;
+      }
+
+      .main-container {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        max-width: 1000px;
+        margin: 0 auto;
+        padding: 0;
+      }
+
+      @media (min-width: 768px) {
+        .main-container {
+          padding: 20px;
+        }
+      }
+
+      .chat-interface {
+        background-color: var(--bg-card);
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        position: relative;
+        border: none;
+      }
+
+      @media (min-width: 768px) {
+        .chat-interface {
+          border-radius: 8px;
+          border: 1px solid var(--border-color);
+        }
+      }
+
+      .chat-header {
+        flex-shrink: 0;
+        padding: 12px 15px;
+        background-color: #1a1b1e;
+        border-bottom: 1px solid var(--border-color);
+        display: flex;
+        align-items: center;
+      }
+
+      /* === ЗОНА СООБЩЕНИЙ === */
       #messages {
-        height: 50vh;
+        flex-grow: 1;
+        flex-shrink: 1;
+        min-height: 0; /* Важно для скролла */
         overflow-y: auto;
-        border: 1px solid #ced4da;
-        border-radius: 0.25rem;
         padding: 10px;
-        background-color: #f8f9fa;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        scroll-behavior: smooth;
+      }
+      @media (min-width: 768px) {
+        #messages {
+          padding: 20px;
+        }
+      }
+
+      #messages::-webkit-scrollbar {
+        width: 4px;
+      }
+      #messages::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      #messages::-webkit-scrollbar-thumb {
+        background-color: #333;
+        border-radius: 3px;
+      }
+
+      .input-area {
+        flex-shrink: 0;
+        padding: 10px;
+        background-color: #1a1b1e;
+        border-top: 1px solid var(--border-color);
+        /* Фикс для iOS Safari, чтобы клавиатура не ломала верстку */
+        padding-bottom: 10px;
+      }
+
+      .chat-textarea {
+        resize: none;
+        overflow-y: auto;
+        min-height: 40px;
+        max-height: 120px;
+        background-color: #0f1012 !important;
+        border: 1px solid var(--border-color);
+        color: #d1d5db !important;
+        border-radius: 20px;
+        padding: 8px 15px;
+        font-family: "Inter", sans-serif;
+        line-height: 1.4;
+        font-size: 16px;
+      }
+      .chat-textarea:focus {
+        box-shadow: none;
+        border-color: var(--accent-color);
+      }
+
+      /* === СТИЛИ СООБЩЕНИЙ (HARDCORE FIX) === */
+      .message-row {
+        display: flex;
+        width: 100%;
+        min-width: 0; /* Разрешает сжатие */
+      }
+
+      .message-container {
+        display: flex;
+        flex-direction: column;
+        max-width: 90%; /* Ширина пузыря на мобиле */
+        min-width: 0; /* КРИТИЧНО: разрешает детям сжиматься */
+      }
+      @media (min-width: 768px) {
+        .message-container {
+          max-width: 85%;
+        }
+      }
+
+      .message-name {
+        font-size: 0.75rem;
+        margin-bottom: 2px;
+        color: var(--text-muted);
+        font-weight: 600;
+        margin-left: 10px;
+      }
+
+      .message-bubble {
+        padding: 10px 14px;
+        border-radius: 12px;
+        font-size: 0.95rem;
+        line-height: 1.5;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+
+        /* === FIX OVERFLOW === */
+        width: 100%; /* Занимать ширину контейнера */
+        overflow-wrap: break-word;
         word-wrap: break-word;
+        word-break: break-word; /* Ломать длинные слова */
+        overflow: hidden; /* Обрезать все, что торчит */
+      }
+
+      /* === MARKDOWN STYLES === */
+
+      /* Заголовки */
+      .message-bubble h1,
+      .message-bubble h2,
+      .message-bubble h3 {
+        font-size: 1.1rem !important;
+        font-weight: 700;
+        margin: 0.5rem 0;
+        line-height: 1.2;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        padding-bottom: 4px;
+      }
+
+      /* Код: КРИТИЧЕСКИЙ ФИКС */
+      .message-bubble pre {
+        background: #0d0d0d;
+        border-radius: 6px;
+        margin: 8px 0;
+        padding: 0;
+
+        /* Магия для Flexbox */
+        max-width: 100%;
+        display: grid; /* Grid помогает лучше контролировать overflow чем block */
+        overflow-x: auto; /* Горизонтальный скролл */
+        border: 1px solid rgba(255, 255, 255, 0.05);
+      }
+
+      .message-bubble pre code.hljs {
+        padding: 10px;
+        font-family: "JetBrains Mono", monospace;
+        font-size: 0.8rem;
+        overflow-x: auto; /* На всякий случай дублируем */
+      }
+
+      .message-bubble img {
+        max-width: 100%;
+        height: auto;
+        border-radius: 4px;
+      }
+      .message-bubble table {
+        display: block;
+        overflow-x: auto;
+        max-width: 100%;
+      }
+      .message-bubble p {
+        margin-bottom: 0.5rem;
+      }
+      .message-bubble p:last-child {
+        margin-bottom: 0;
+      }
+
+      /* Цвета и выравнивание */
+      .row-mine {
+        justify-content: flex-end;
+      }
+      .row-mine .message-container {
+        align-items: flex-end;
+      }
+      .row-mine .message-bubble {
+        background-color: var(--msg-mine-bg);
+        color: var(--msg-mine-text);
+        border-bottom-right-radius: 2px;
+      }
+
+      .row-other {
+        justify-content: flex-start;
+      }
+      .row-other .message-container {
+        align-items: flex-start;
+      }
+      .row-other .message-bubble {
+        background-color: var(--msg-other-bg);
+        color: var(--msg-other-text);
+        border-bottom-left-radius: 2px;
+      }
+
+      .msg-system {
+        align-self: center;
+        color: #5c6370;
+        font-size: 0.75rem;
+        font-family: "JetBrains Mono", monospace;
+        margin: 5px 0;
+        text-align: center;
+      }
+
+      .status-dot {
+        height: 8px;
+        width: 8px;
+        background-color: #dc3545;
+        border-radius: 50%;
+        margin-right: 8px;
+      }
+      .status-dot.connected {
+        background-color: #198754;
+      }
+      .app-title {
+        font-family: "JetBrains Mono", monospace;
+        font-size: 0.95rem;
+        color: #fff;
       }
     </style>
   </head>
 
-  <body class="bg-light">
-    <nav class="navbar navbar-dark bg-dark mb-3">
-      <div class="container-fluid">
-        <span class="navbar-brand mb-0 h1">Мини-чат с XOR-шифрованием</span>
-      </div>
-    </nav>
-
-    <div class="container">
-      <div class="row g-2 mb-3">
-        <div class="col-sm-6">
-          <input
-            id="username"
-            class="form-control"
-            type="text"
-            placeholder="Введите имя"
-          />
+  <body>
+    <div class="main-container">
+      <div class="chat-interface">
+        <div class="chat-header">
+          <span class="status-dot" id="statusDot"></span>
+          <span class="app-title">XOR_TERMINAL_V2</span>
         </div>
-        <div class="col-sm-6">
-          <input
-            id="room"
-            class="form-control"
-            type="text"
-            placeholder="Название комнаты"
-          />
+
+        <div
+          class="p-2 p-md-3 border-bottom border-secondary-subtle"
+          id="login-panel"
+          style="
+            background-color: #131416 !important;
+            border-color: var(--border-color) !important;
+          "
+        >
+          <div class="row g-2">
+            <div class="col-6 col-md-4">
+              <input
+                id="username"
+                class="form-control form-control-sm"
+                type="text"
+                placeholder="Идентификатор"
+              />
+            </div>
+            <div class="col-6 col-md-4">
+              <input
+                id="room"
+                class="form-control form-control-sm"
+                type="text"
+                placeholder="Канал"
+              />
+            </div>
+            <div class="col-12 col-md-4 d-flex gap-2">
+              <button
+                class="btn btn-sm btn-primary flex-grow-1"
+                onclick="joinRoom()"
+                id="btnJoin"
+                style="background-color: var(--accent-color); border: none"
+              >
+                Подключиться
+              </button>
+              <button
+                class="btn btn-sm btn-outline-secondary flex-grow-1"
+                onclick="leaveRoom()"
+                id="btnLeave"
+                disabled
+              >
+                Отключиться
+              </button>
+            </div>
+          </div>
         </div>
-      </div>
 
-      <div class="mb-3 d-flex gap-2 flex-wrap">
-        <button class="btn btn-dark flex-grow-1" onclick="joinRoom()">
-          Войти
-        </button>
-        <button class="btn btn-secondary flex-grow-1" onclick="leaveRoom()">
-          Выйти
-        </button>
-      </div>
+        <div id="messages">
+          <!-- Возвращена исходная плашка -->
+          <div
+            class="d-flex h-100 flex-column justify-content-center align-items-center text-secondary opacity-25"
+          >
+            <i class="bi bi-terminal fs-1 mb-3"></i>
+            <span style="font-family: 'JetBrains Mono'"
+              >READY TO RECEIVE DATA</span
+            >
+          </div>
+        </div>
 
-      <ul id="messages" class="list-unstyled mb-3"></ul>
-
-      <div class="input-group">
-        <input
-          id="msg"
-          type="text"
-          class="form-control"
-          placeholder="Введите сообщение"
-        />
-        <button class="btn btn-dark" onclick="sendMessage()">Отправить</button>
+        <div class="input-area">
+          <div class="d-flex gap-2 align-items-end">
+            <textarea
+              id="msg"
+              class="form-control chat-textarea"
+              placeholder="Сообщение..."
+              rows="1"
+              disabled
+            ></textarea>
+            <button
+              class="btn btn-primary rounded-circle d-flex align-items-center justify-content-center"
+              onclick="AiReady()"
+              id="btnAi"
+              disabled=""
+              style="
+                background-color: var(--accent-color);
+                border: none;
+                width: 42px;
+                height: 42px;
+                flex-shrink: 0;
+              "
+            >
+              <i
+                class="bi bi-robot"
+                style="font-size: 1.1rem; margin-left: 2px"
+              ></i>
+            </button>
+            <button
+              class="btn btn-primary rounded-circle d-flex align-items-center justify-content-center"
+              onclick="sendMessage()"
+              id="btnSend"
+              disabled
+              style="
+                background-color: var(--accent-color);
+                border: none;
+                width: 42px;
+                height: 42px;
+                flex-shrink: 0;
+              "
+            >
+              <i
+                class="bi bi-send-fill"
+                style="font-size: 1.1rem; margin-left: 2px"
+              ></i>
+            </button>
+          </div>
+        </div>
       </div>
     </div>
 
     <script>
+      marked.use({ breaks: true, gfm: true });
+
       const socket = io();
       let currentRoom = "";
       let username = "";
 
       const msgInput = document.getElementById("msg");
       const messagesBox = document.getElementById("messages");
+      const btnJoin = document.getElementById("btnJoin");
+      const btnLeave = document.getElementById("btnLeave");
+      const btnSend = document.getElementById("btnSend");
+      const inputUsername = document.getElementById("username");
+      const inputRoom = document.getElementById("room");
+      const statusDot = document.getElementById("statusDot");
 
-      // ============ Отправка по Enter ================
-      msgInput.addEventListener("keypress", function (e) {
-        if (e.key === "Enter") sendMessage();
+      // Авто-ресайз
+      msgInput.addEventListener("input", function () {
+        this.style.height = "auto";
+        this.style.height = this.scrollHeight + "px";
+        if (this.value === "") this.style.height = "auto";
       });
 
-      // ============ Вход в комнату ===================
-      function joinRoom() {
-        username = document.getElementById("username").value.trim();
-        currentRoom = document.getElementById("room").value.trim();
+      // Отправка по Enter (Shift+Enter для новой строки)
+      msgInput.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          sendMessage();
+        }
+      });
 
-        if (!username || !currentRoom) return alert("Введите имя и комнату!");
+      function toggleInputs(isJoined) {
+        inputUsername.disabled = isJoined;
+        inputRoom.disabled = isJoined;
+        btnJoin.disabled = isJoined;
+        btnLeave.disabled = !isJoined;
+        msgInput.disabled = !isJoined;
+        btnSend.disabled = !isJoined;
+        btnAi.disabled = !isJoined;
 
-        socket.emit("join", { username, room: currentRoom });
+        if (isJoined) {
+          statusDot.classList.add("connected");
+          msgInput.focus();
+          if (messagesBox.querySelector(".opacity-25"))
+            messagesBox.innerHTML = "";
+        } else {
+          statusDot.classList.remove("connected");
+        }
       }
 
-      // ============ Выход из комнаты =================
+      function addSystemMessage(text) {
+        const div = document.createElement("div");
+        div.textContent = `<SYS> ${text}`;
+        div.className = "msg-system";
+        messagesBox.appendChild(div);
+        scrollToBottom();
+      }
+
+      function scrollToBottom() {
+        setTimeout(() => {
+          messagesBox.scrollTop = messagesBox.scrollHeight;
+        }, 10);
+      }
+
+      function joinRoom() {
+        const uName = inputUsername.value.trim();
+        const rName = inputRoom.value.trim();
+        if (!uName || !rName) return alert("Введите имя и канал");
+        username = uName;
+        currentRoom = rName;
+        socket.emit("join", { username, room: currentRoom });
+        toggleInputs(true);
+        addSystemMessage(`Канал: ${currentRoom}`);
+      }
+
       function leaveRoom() {
         if (!username || !currentRoom) return;
-
         socket.emit("leave", { username, room: currentRoom });
-
-        // показываем в чате уведомление
-        const li = document.createElement("li");
-        li.textContent = `Вы покинули комнату ${currentRoom}`;
-        li.className = "text-muted";
-        messagesBox.appendChild(li);
-
+        addSystemMessage("Отключено");
         currentRoom = "";
+        toggleInputs(false);
       }
 
-      // ============ Отправка сообщения =================
       function sendMessage() {
-        const msg = msgInput.value.trim();
-        if (!msg || !username || !currentRoom) return;
-
+        const msg = msgInput.value;
+        if (!msg.trim() || !username || !currentRoom) return;
         socket.emit("message", { username, room: currentRoom, msg });
         msgInput.value = "";
+        msgInput.style.height = "auto";
+        msgInput.focus();
+      }
+      function AiReady() {
+        msgInput.value = "/ask-ai ";
+        msgInput.style.height = "auto";
+        msgInput.focus();
       }
 
-      // ============ Приём сообщений ====================
-      socket.on("message", function (msg) {
-        const li = document.createElement("li");
-        li.textContent = msg;
-        li.className = "mb-1";
+      socket.on("message", function (fullMsg) {
+        const separatorIdx = fullMsg.indexOf(": ");
+        let senderName = "";
+        let contentText = "";
 
-        messagesBox.appendChild(li);
-        messagesBox.scrollTop = messagesBox.scrollHeight;
+        if (separatorIdx !== -1) {
+          senderName = fullMsg.substring(0, separatorIdx);
+          contentText = fullMsg.substring(separatorIdx + 2);
+        } else {
+          contentText = fullMsg;
+          addSystemMessage(contentText);
+          return;
+        }
+
+        const isMine = senderName === username;
+
+        const row = document.createElement("div");
+        row.className = isMine
+          ? "message-row row-mine"
+          : "message-row row-other";
+
+        const container = document.createElement("div");
+        container.className = "message-container";
+
+        const nameDiv = document.createElement("div");
+        nameDiv.className = "message-name";
+        nameDiv.textContent = senderName;
+
+        const bubbleDiv = document.createElement("div");
+        bubbleDiv.className = "message-bubble";
+
+        // === ОБРАБОТКА ТЕКСТА (Экранирование) ===
+        let formattedText = contentText
+          .replace(/\\n/g, "\n")
+          .replace(/\\t/g, "\t")
+          .replace(/\\"/g, '"');
+        let rawHtml = marked.parse(formattedText);
+        let cleanHtml = DOMPurify.sanitize(rawHtml);
+
+        bubbleDiv.innerHTML = cleanHtml;
+
+        // Хайлайт
+        bubbleDiv.querySelectorAll("pre code").forEach((block) => {
+          hljs.highlightElement(block);
+        });
+
+        container.appendChild(nameDiv);
+        container.appendChild(bubbleDiv);
+        row.appendChild(container);
+        messagesBox.appendChild(row);
+
+        scrollToBottom();
       });
     </script>
   </body>

@@ -1,53 +1,175 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-bs-theme="dark">
   <head>
     <meta charset="UTF-8" />
-    <title>Админ-панель XOR-шифра</title>
+    <title>Панель управления | XOR Мониторинг</title>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link
       href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css"
       rel="stylesheet"
     />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=JetBrains+Mono&display=swap"
+      rel="stylesheet"
+    />
     <style>
+      :root {
+        --bg-body: #0f1012;
+        --bg-card: #161719;
+        --border-color: #2c2e33;
+        --accent: #4a5d78;
+      }
+
+      body {
+        background-color: var(--bg-body);
+        font-family: "Inter", sans-serif;
+        color: #d1d5db;
+        padding-bottom: 2rem;
+      }
+
+      .navbar {
+        background-color: var(--bg-card);
+        border-bottom: 1px solid var(--border-color);
+        margin-bottom: 2rem;
+      }
+
+      .navbar-brand {
+        font-family: "JetBrains Mono", monospace;
+        font-size: 0.9rem;
+        letter-spacing: 1px;
+      }
+
+      .card {
+        background-color: var(--bg-card);
+        border: 1px solid var(--border-color);
+        border-radius: 6px;
+        overflow: hidden;
+      }
+
+      .card-header {
+        background-color: #1a1b1e;
+        border-bottom: 1px solid var(--border-color);
+        padding: 1rem 1.25rem;
+        font-weight: 600;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      .room-badge {
+        font-family: "JetBrains Mono", monospace;
+        background: #2b3544;
+        color: #fff;
+        padding: 2px 8px;
+        border-radius: 4px;
+        font-size: 0.85rem;
+      }
+
+      .xor-key {
+        color: #a3be8c; /* Приглушенный зеленый */
+        font-family: "JetBrains Mono", monospace;
+      }
+
+      .table {
+        margin-bottom: 0;
+        font-size: 0.85rem;
+        vertical-align: middle;
+      }
+
+      .table thead th {
+        background-color: #131416;
+        border-bottom: 1px solid var(--border-color);
+        color: #6b7280;
+        text-transform: uppercase;
+        font-size: 0.7rem;
+        letter-spacing: 1px;
+        padding: 12px 15px;
+      }
+
+      .table td {
+        padding: 12px 15px;
+        border-color: var(--border-color);
+        color: #9fa6b2;
+      }
+
+      .mono {
+        font-family: "JetBrains Mono", monospace;
+        word-break: break-all;
+      }
+
+      .text-plain {
+        color: #e1e3e6;
+      }
+
+      .text-cipher {
+        color: #6b7280;
+        font-style: italic;
+      }
+
       .table-responsive {
-        max-height: 60vh;
+        max-height: 500px;
         overflow-y: auto;
+      }
+
+      /* Кастомный скроллбар */
+      ::-webkit-scrollbar {
+        width: 6px;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: #2c2e33;
+        border-radius: 3px;
       }
     </style>
   </head>
-  <body class="bg-light">
-    <nav class="navbar navbar-dark bg-dark mb-3">
-      <div class="container-fluid">
-        <span class="navbar-brand mb-0 h1"
-          >Админ-панель: XOR‑шифрование сообщений</span
-        >
+  <body>
+    <nav class="navbar navbar-dark">
+      <div class="container">
+        <span class="navbar-brand mb-0 h1">
+          <i class="bi bi-cpu me-2"></i>XOR_ENCRYPTION_MONITOR_OS
+        </span>
+        <div class="d-flex">
+          <span class="badge border border-secondary text-secondary"
+            >ADMIN_MODE</span
+          >
+        </div>
       </div>
     </nav>
 
     <div class="container">
-      {% for room, data in rooms.items() %}
-      <div class="card mb-4">
+      {% if not rooms %}
+      <div class="text-center py-5 opacity-50">
+        <p class="font-monospace">НЕТ АКТИВНЫХ КАНАЛОВ СВЯЗИ</p>
+      </div>
+      {% endif %} {% for room, data in rooms.items() %}
+      <div class="card mb-4 shadow-sm">
         <div class="card-header">
-          Комната: {{ room }} | Ключ XOR: <strong>{{ data.key }}</strong>
+          <div>
+            <span class="text-secondary small">CHANNEL:</span>
+            <span class="room-badge">{{ room }}</span>
+          </div>
+          <div>
+            <span class="text-secondary small">XOR_KEY:</span>
+            <span class="xor-key">{{ data.key }}</span>
+          </div>
         </div>
         <div class="card-body p-0">
           <div class="table-responsive">
-            <table class="table table-striped mb-0 table-hover">
-              <thead class="table-dark">
+            <table class="table table-hover">
+              <thead>
                 <tr>
-                  <th>Время</th>
-                  <th>Пользователь</th>
-                  <th>Сообщение</th>
-                  <th>Зашифрованное</th>
+                  <th style="width: 15%">Timestamp</th>
+                  <th style="width: 15%">User</th>
+                  <th style="width: 35%">Plaintext (Decoded)</th>
+                  <th style="width: 35%">Ciphertext (Hex/Raw)</th>
                 </tr>
               </thead>
               <tbody>
                 {% for msg in data.messages %}
                 <tr>
-                  <td>{{ msg.time }}</td>
-                  <td>{{ msg.user }}</td>
-                  <td>{{ msg.plain }}</td>
-                  <td>{{ msg.cipher }}</td>
+                  <td class="mono small">{{ msg.time }}</td>
+                  <td class="fw-bold text-light">{{ msg.user }}</td>
+                  <td class="text-plain">{{ msg.plain }}</td>
+                  <td class="mono text-cipher small">{{ msg.cipher }}</td>
                 </tr>
                 {% endfor %}
               </tbody>
@@ -57,5 +179,11 @@
       </div>
       {% endfor %}
     </div>
+
+    <!-- Иконки для красоты -->
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css"
+    />
   </body>
 </html>
