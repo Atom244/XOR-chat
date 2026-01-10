@@ -3,17 +3,14 @@ from flask_socketio import SocketIO, emit, join_room, leave_room
 from collections import defaultdict, deque
 import time
 import threading
-import requests
+import os
 
 app = Flask(__name__)
-app.config['SECRET_KEY'] = 'artipurti22832'
+app.config['SECRET_KEY'] = os.environ.get("SECRET_KEY", "test_secret_key")
 socketio = SocketIO(app)
 
-ADMIN_PASSWORD = "QWBsina244"
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASS", "test_admin_pass")
 
-# Настройки вашего API
-AI_API_URL = "http://your-external-server.com/api/chat"
-AI_API_TOKEN = "your_token_here"
 
 # --- Функции шифрования ---
 def generate_key():
@@ -33,14 +30,10 @@ rooms = {}
 MESSAGE_LIMIT = 20
 MESSAGE_WINDOW = 3
 JOIN_LIMIT = 1
-
-# 2. НОВЫЕ ЛИМИТЫ (ИИ)
-AI_LIMIT = 3          
-AI_WINDOW = 20        
+    
 
 # Хранилища
 message_history = defaultdict(lambda: deque(maxlen=MESSAGE_LIMIT))
-ai_history = defaultdict(lambda: deque(maxlen=AI_LIMIT)) 
 last_join = defaultdict(float)
 ip_ban = {}
 
@@ -74,16 +67,6 @@ def check_join(ip):
     last_join[ip] = now
     return False
 
-def check_ai_spam(ip):
-    """Проверка частоты обращений к ИИ"""
-    now = time.time()
-    history = ai_history[ip]
-    while history and history[0] < now - AI_WINDOW:
-        history.popleft()
-    history.append(now)
-    if len(history) >= AI_LIMIT:
-        return True
-    return False
 
 # ===================== ФОНОВЫЕ ЗАДАЧИ =====================
 def cleanup_rooms():
@@ -107,27 +90,6 @@ def daily_cleanup():
 
 threading.Thread(target=cleanup_rooms, daemon=True).start()
 threading.Thread(target=daily_cleanup, daemon=True).start()
-
-# ===================== AI ЗАПРОС =====================
-def ask_ai_service(prompt):
-    """
-    Отправляет GET запрос на локальный FastAPI сервер
-    """
-    try:
-        api_url = "https://ai-api.atomdiv.ru/ask"
-        params = {"q": prompt}
-        response = requests.get(api_url, params=params, timeout=60)
-        
-        if response.status_code == 200:
-            return response.json().get("answer", "Ошибка формата ответа API")
-        
-        return f"Ошибка AI сервера: {response.status_code}"
-        
-    except requests.exceptions.ReadTimeout:
-        return "ИИ думал слишком долго и не успел ответить."
-    except Exception as e:
-        print(f"AI Connection Error: {e}")
-        return "AI сервер недоступен."
 
 # ===================== ROUTES =====================
 @app.route('/')
@@ -222,30 +184,6 @@ def handle_message(data):
 
     if room not in rooms: return
 
-    # --- AI ---
-    if msg.strip().startswith('/ask-ai '):
-        if check_ai_spam(ip):
-            ban_ip(ip, 300) 
-            emit('message', "⚠ Слишком частые запросы к ИИ! Бан 5 минут.")
-            return
-
-        key = rooms[room]["key"]
-        user_cipher = xor_encrypt(msg, key)
-        
-        # Сохраняем вопрос пользователя в историю
-        rooms[room]["messages"].append({
-            "time": time.strftime("%H:%M:%S"),
-            "user": username,
-            "plain": msg,
-            "cipher": user_cipher
-        })
-        
-        emit('message', f"{username}: {msg}", to=room)
-
-        prompt = msg.strip()[8:]
-        socketio.start_background_task(process_ai_response, room, prompt, key)
-        return
-
     # --- Обычное сообщение ---
     key = rooms[room]["key"]
     cipher = xor_encrypt(msg, key)
@@ -261,23 +199,6 @@ def handle_message(data):
     rooms[room]["last_active"] = time.time()
     emit('message', f"{username}: {msg}", to=room)
 
-def process_ai_response(room, prompt, key):
-    ai_response = ask_ai_service(prompt)
-    ai_name = "AI"
-    
-    if room in rooms:
-        ai_cipher = xor_encrypt(ai_response, key)
-        # Сохраняем ответ бота в историю
-        rooms[room]["messages"].append({
-            "time": time.strftime("%H:%M:%S"),
-            "user": ai_name,
-            "plain": ai_response,
-            "cipher": ai_cipher
-        })
-        rooms[room]["last_active"] = time.time()
-
-    socketio.emit('message', f"{ai_name}: {ai_response}", to=room)
-
 if __name__ == '__main__':
     print("[START] Server running...")
-    socketio.run(app, host="0.0.0.0", port=5000, allow_unsafe_werkzeug=True)
+    socketio.run(app, host="0.0.0.0", port=5000, allow_unsafe_werkzeug=True) # test run

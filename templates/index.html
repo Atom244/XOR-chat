@@ -156,11 +156,11 @@
         border-color: var(--accent-color);
       }
 
-      /* === СТИЛИ СООБЩЕНИЙ (HARDCORE FIX) === */
+      /* === СТИЛИ СООБЩЕНИЙ === */
       .message-row {
         display: flex;
         width: 100%;
-        min-width: 0; /* Разрешает сжатие */
+        min-width: 0;
       }
 
       .message-container {
@@ -191,11 +191,11 @@
         box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
 
         /* === FIX OVERFLOW === */
-        width: 100%; /* Занимать ширину контейнера */
+        width: 100%;
         overflow-wrap: break-word;
         word-wrap: break-word;
-        word-break: break-word; /* Ломать длинные слова */
-        overflow: hidden; /* Обрезать все, что торчит */
+        word-break: break-word;
+        overflow: hidden;
       }
 
       /* === MARKDOWN STYLES === */
@@ -212,17 +212,16 @@
         padding-bottom: 4px;
       }
 
-      /* Код: КРИТИЧЕСКИЙ ФИКС */
+      /* Код */
       .message-bubble pre {
         background: #0d0d0d;
         border-radius: 6px;
         margin: 8px 0;
         padding: 0;
 
-        /* Магия для Flexbox */
         max-width: 100%;
-        display: grid; /* Grid помогает лучше контролировать overflow чем block */
-        overflow-x: auto; /* Горизонтальный скролл */
+        display: grid;
+        overflow-x: auto;
         border: 1px solid rgba(255, 255, 255, 0.05);
       }
 
@@ -230,7 +229,7 @@
         padding: 10px;
         font-family: "JetBrains Mono", monospace;
         font-size: 0.8rem;
-        overflow-x: auto; /* На всякий случай дублируем */
+        overflow-x: auto;
       }
 
       .message-bubble img {
@@ -307,7 +306,7 @@
       <div class="chat-interface">
         <div class="chat-header">
           <span class="status-dot" id="statusDot"></span>
-          <span class="app-title">XOR_TERMINAL_V2</span>
+          <span class="app-title">XOR_CHAT</span>
         </div>
 
         <div
@@ -357,7 +356,6 @@
         </div>
 
         <div id="messages">
-          <!-- Возвращена исходная плашка -->
           <div
             class="d-flex h-100 flex-column justify-content-center align-items-center text-secondary opacity-25"
           >
@@ -377,23 +375,6 @@
               rows="1"
               disabled
             ></textarea>
-            <button
-              class="btn btn-primary rounded-circle d-flex align-items-center justify-content-center"
-              onclick="AiReady()"
-              id="btnAi"
-              disabled=""
-              style="
-                background-color: var(--accent-color);
-                border: none;
-                width: 42px;
-                height: 42px;
-                flex-shrink: 0;
-              "
-            >
-              <i
-                class="bi bi-robot"
-                style="font-size: 1.1rem; margin-left: 2px"
-              ></i>
             </button>
             <button
               class="btn btn-primary rounded-circle d-flex align-items-center justify-content-center"
@@ -434,14 +415,13 @@
       const inputRoom = document.getElementById("room");
       const statusDot = document.getElementById("statusDot");
 
-      // Авто-ресайз
       msgInput.addEventListener("input", function () {
         this.style.height = "auto";
         this.style.height = this.scrollHeight + "px";
         if (this.value === "") this.style.height = "auto";
       });
 
-      // Отправка по Enter (Shift+Enter для новой строки)
+      // Отправка по Enter
       msgInput.addEventListener("keydown", function (e) {
         if (e.key === "Enter" && !e.shiftKey) {
           e.preventDefault();
@@ -509,11 +489,6 @@
         msgInput.style.height = "auto";
         msgInput.focus();
       }
-      function AiReady() {
-        msgInput.value = "/ask-ai ";
-        msgInput.style.height = "auto";
-        msgInput.focus();
-      }
 
       socket.on("message", function (fullMsg) {
         const separatorIdx = fullMsg.indexOf(": ");
@@ -556,7 +531,6 @@
 
         bubbleDiv.innerHTML = cleanHtml;
 
-        // Хайлайт
         bubbleDiv.querySelectorAll("pre code").forEach((block) => {
           hljs.highlightElement(block);
         });
