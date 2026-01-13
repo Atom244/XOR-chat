@@ -112,7 +112,7 @@
 ### 1. Клонирование проекта
 
 ```bash
-git clone https://github.com/Atom244/xor-chat.git
+git clone https://github.com/Atom244/XOR-chat.git
 cd xor-chat
 ```
 
