@@ -19,7 +19,7 @@ user_keys = {}  # sid -> xor key
 MESSAGE_LIMIT = 20
 MESSAGE_WINDOW = 3
 JOIN_LIMIT = 1
-ROOM_TIMEOUT = 3600
+CLEANUP_INTERVAL = 24 * 60 * 60 
 
 message_history = defaultdict(lambda: deque(maxlen=MESSAGE_LIMIT))
 last_join = defaultdict(float)
@@ -48,15 +48,18 @@ def check_join(ip):
     return False
 
 #  BACKGROUND 
-def cleanup_rooms():
+def cleanup_all():
     while True:
-        now = time.time()
-        for room in list(rooms.keys()):
-            if not rooms[room]["sids"] and now - rooms[room]["last_active"] > ROOM_TIMEOUT:
-                del rooms[room]
-        time.sleep(60)
+        time.sleep(CLEANUP_INTERVAL)
 
-threading.Thread(target=cleanup_rooms, daemon=True).start()
+        rooms.clear()
+        message_history.clear()
+        user_keys.clear()
+        ip_ban.clear()
+
+        print("[CLEANUP] All rooms and history cleared")
+
+threading.Thread(target=cleanup_all, daemon=True).start()
 
 #  ROUTES 
 @app.route("/")
